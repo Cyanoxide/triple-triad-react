@@ -87,6 +87,11 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
         case "RESET_GAME":
             return {
                 ...initialState,
+                playerCards: state.playerCards,
+                currentPlayerCards: Object.fromEntries(
+                    Object.entries(state.playerCards).filter(([, quantity]) => quantity !== 0)
+                ),
+                lostCards: state.lostCards,
                 isSoundEnabled: state.isSoundEnabled
             };
         default:

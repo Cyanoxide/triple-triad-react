@@ -573,7 +573,9 @@ switch ($action) {
             }
 
             $room['phase'] = 'playing';
-            append($room, 'sudden', $seat);
+            append($room, 'sudden', $seat, [
+                'first' => random_int(0, 1) === 0 ? 'host' : 'guest',
+            ]);
 
             return [$room, ['ok' => true, 'room' => publicRoom($room, $seat)], 200];
         });
