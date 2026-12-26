@@ -46,4 +46,7 @@ curl -s "$U?action=state&code=$CODE&token=$GUEST&since=0" | python3 -c "
 import sys,json
 d=json.load(sys.stdin)
 print('   ', ' '.join('%d:%s' % (e['n'], e['type']) for e in d['events']))
-print('    phase:', d['room']['phase'])"
+print('    phase:', d['room']['phase'])
+openers = [e.get('first') for e in d['events'] if e['type'] == 'sudden']
+assert openers and all(f in ('host', 'guest') for f in openers), 'sudden event without an opener: %r' % openers
+print('    sudden openers:', openers)"

@@ -96,7 +96,7 @@ const RewardSelectionDialog: React.FC<RewardSelectionDialogProps> = ({ victorySo
     const [confirmedCards, setConfirmedCards] = useState<RewardType[]>([]);
     const [rewardType, setRewardType] = useState<"won" | "lost" | null>(null);
 
-    const scoreSorted = score.sort((a, b) => b - a);
+    const scoreSorted = [...score].sort((a, b) => b - a);
     const [winningScore] = scoreSorted;
     const scoreDifference = winningScore - 5;
 
@@ -200,19 +200,20 @@ const RewardSelectionDialog: React.FC<RewardSelectionDialogProps> = ({ victorySo
         if (!card || card.player === winState || !isManualSelect) return;
         playSound("flip", isSoundEnabled);
         if (winAmount > 0 && winState === "blue" && selectedRewards.won.length < winAmount) {
-            const currentSelectedRewards = { ...selectedRewards };
-
-            currentSelectedRewards.won.push({
-                id: card.id,
-                uniqueId: card.uniqueId,
-                level: cards.find(currentCard => card && currentCard.id === card.id)?.level ?? 0,
-                player: "blue",
-                position,
-            });
+            const currentSelectedRewards = {
+                ...selectedRewards,
+                won: [...selectedRewards.won, {
+                    id: card.id,
+                    uniqueId: card.uniqueId,
+                    level: cards.find(currentCard => card && currentCard.id === card.id)?.level ?? 0,
+                    player: "blue" as const,
+                    position,
+                }],
+            };
 
             setPlayerRewardSelection((prevCards) =>
                 prevCards.map((reward) =>
-                    (reward.id === card.id) ? { ...reward, player: "blue" } : { ...reward }
+                    (reward.position === position) ? { ...reward, player: "blue" } : { ...reward }
                 )
             );
 
@@ -305,17 +306,18 @@ const RewardSelectionDialog: React.FC<RewardSelectionDialogProps> = ({ victorySo
         const selectedCardsKey = (winState === "red") ? "lost" : "won";
 
         if (tradeRule === "direct") {
-            selectedCards.won = [...playerRewardSelection].filter(handCard =>
-                flippedCards.some(flippedCard =>
-                    handCard.player !== flippedCard.currentOwner && handCard.id === flippedCard.cardId
-                )
-            );
+            const claim = (hand: RewardType[], from: PlayerType) => {
+                const captured = flippedCards.filter((flipped) => flipped.initialOwner === from && flipped.currentOwner !== from);
+                return hand.filter((handCard) => {
+                    const match = captured.findIndex((flipped) => flipped.cardId === handCard.id);
+                    if (match === -1) return false;
+                    captured.splice(match, 1);
+                    return true;
+                });
+            };
 
-            selectedCards.lost = [...enemyRewardSelection].filter(handCard =>
-                flippedCards.some(flippedCard =>
-                    handCard.player !== flippedCard.currentOwner && handCard.id === flippedCard.cardId
-                )
-            );
+            selectedCards.won = claim([...playerRewardSelection], "red");
+            selectedCards.lost = claim([...enemyRewardSelection], "blue");
         } else {
             const availableCards: RewardType[] = ((winState === "red") ? [...enemyRewardSelection] : [...playerRewardSelection]);
 
@@ -324,7 +326,9 @@ const RewardSelectionDialog: React.FC<RewardSelectionDialogProps> = ({ victorySo
                     const maxLevel = Math.max(...availableCards.map((card) => card.level));
                     const highestLevelCards = availableCards.filter((card) => card.level === maxLevel);
                     selectedCard = highestLevelCards[Math.floor(Math.random() * highestLevelCards.length)];
+                    if (!selectedCard) break;
                     selectedCards[selectedCardsKey].push(selectedCard);
+                    availableCards.splice(availableCards.indexOf(selectedCard), 1);
                 } else if (method === "sequential") {
                     selectedCard = availableCards.shift();
                     if (selectedCard) selectedCards[selectedCardsKey].push(selectedCard);
@@ -409,7 +413,7 @@ const RewardSelectionDialog: React.FC<RewardSelectionDialogProps> = ({ victorySo
                 updatedPlayerCards[reward.id] = 1;
             }
 
-            if (currentLostCards[enemyId]) {
+            if (!session && currentLostCards[enemyId]) {
                 const lostCardIndex: number = currentLostCards[enemyId].indexOf(reward.id);
                 if (lostCardIndex !== -1) {
                     currentLostCards[enemyId].splice(lostCardIndex, 1);
@@ -424,8 +428,10 @@ const RewardSelectionDialog: React.FC<RewardSelectionDialogProps> = ({ victorySo
                 updatedPlayerCards[reward.id]--;
             }
 
-            if (!currentLostCards[enemyId]) currentLostCards[enemyId] = [];
-            currentLostCards[enemyId].push(reward.id);
+            if (!session) {
+                if (!currentLostCards[enemyId]) currentLostCards[enemyId] = [];
+                currentLostCards[enemyId].push(reward.id);
+            }
         }
         if (!reward) return;
 
